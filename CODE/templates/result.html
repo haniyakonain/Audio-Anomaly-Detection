@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Result · FanSound AI{% endblock %}
+
+{% block content %}
+<div class="fs-page" style="max-width: 640px;">
+  <div class="fs-card fs-result-card">
+    <div class="fs-eyebrow mb-2">🎧 Prediction result</div>
+
+    <div class="fs-result-badge {{ 'abnormal' if label == 'Abnormal' else 'normal' }}">
+      {{ '🚨' if label == 'Abnormal' else '✅' }} {{ label }}
+    </div>
+
+    <div class="fs-wave" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+    </div>
+
+    <div class="fs-gauge-wrap">
+      <div class="fs-gauge-track">
+        <div class="fs-gauge-fill" style="width: {{ (prob * 100) | round(1) }}%;"></div>
+      </div>
+      <div class="fs-gauge-labels">
+        <span>Normal</span>
+        <span>Abnormal</span>
+      </div>
+    </div>
+
+    <div class="fs-result-meta">
+      <div>
+        <strong>{{ (prob * 100) | round(1) }}%</strong>
+        <span>Abnormal probability</span>
+      </div>
+      <div>
+        <strong>{{ threshold }}</strong>
+        <span>Decision threshold</span>
+      </div>
+      <div>
+        <strong style="word-break: break-all;">{{ filename }}</strong>
+        <span>File analyzed</span>
+      </div>
+    </div>
+
+    <a href="{{ url_for('predict') }}" class="btn fs-btn-grad mt-4">🎙️ Predict Another</a>
+  </div>
+</div>
+{% endblock %}

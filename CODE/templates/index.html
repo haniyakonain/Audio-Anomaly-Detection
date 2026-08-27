@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}FanSound AI: Machine Sound Anomaly Detection{% endblock %}
+
+{% block content %}
+<section class="fs-hero">
+  <div class="fs-hero-inner">
+    <div class="fs-wave" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <div class="fs-eyebrow mb-2">🎵 YAMNet + GRU · Audio ML</div>
+    <h1>🔊 Hear machine trouble before it breaks something.</h1>
+    <p>
+      Upload a machine audio clip and get an instant Normal / Abnormal call.
+      Or try it straight away with real sample recordings from the built-in library.
+    </p>
+    <a class="btn fs-btn-grad" href="{{ url_for('predict') }}">🎙️ Start Detecting →</a>
+  </div>
+</section>
+
+<div class="fs-feature-grid">
+  <div class="fs-feature-card">
+    <div class="fs-feature-icon">📤</div>
+    <h3>Upload any clip</h3>
+    <p>Drag and drop a .wav, .mp3, .flac or .ogg recording and analyze it in seconds.</p>
+  </div>
+  <div class="fs-feature-card">
+    <div class="fs-feature-icon">🎧</div>
+    <h3>Sample audio library</h3>
+    <p>No file handy? Preview and predict on real normal/abnormal fan recordings bundled with the app.</p>
+  </div>
+  <div class="fs-feature-card">
+    <div class="fs-feature-icon">📊</div>
+    <h3>Model performance</h3>
+    <p>Check accuracy, loss, ROC curve and the confusion matrix on the Charts page.</p>
+  </div>
+</div>
+{% endblock %}
