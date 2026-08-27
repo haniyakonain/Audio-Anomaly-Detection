@@ -12,6 +12,7 @@ CODE/model/backup_original/
 
 # Runtime scratch (recreated automatically by app.py)
 CODE/uploads/
+CODE/model/tfhub_cache/
 
 # Jupyter checkpoints
 .ipynb_checkpoints/

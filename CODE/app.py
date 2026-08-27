@@ -1,9 +1,12 @@
 # app.py
+import os
+from functools import lru_cache
 from pathlib import Path
 from flask import (
     Flask, render_template, request, redirect, url_for,
     send_from_directory, flash, abort
 )
+from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
 import numpy as np
@@ -26,18 +29,29 @@ THRESH_FILE = MODEL_DIR / "best_threshold.txt"
 ALLOWED_EXT = {".wav", ".flac", ".ogg", ".mp3"}
 MAX_SEQ = 100   # must match training
 TARGET_SR = 16000
-SAMPLES_PER_GROUP = 8  # cap how many sample files we surface per machine/class
+SAMPLES_PER_GROUP = 4  # cap how many sample files we surface per machine/class
+MAX_UPLOAD_MB = 25  # reject oversized uploads before they hit librosa/YAMNet
+STATIC_FILE_MAX_AGE = 60 * 60 * 24 * 7  # 1 week — charts and sample audio don't change at runtime
+
+# TF Hub re-downloads YAMNet from the internet on every cold start unless it
+# has somewhere on disk to cache it. Point it at a folder next to the model
+# so a warm instance (or a persistent disk) skips the download entirely.
+os.environ.setdefault("TFHUB_CACHE_DIR", str(MODEL_DIR / "tfhub_cache"))
 
 # create directories if missing
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_CHARTS.mkdir(parents=True, exist_ok=True)
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
+Path(os.environ["TFHUB_CACHE_DIR"]).mkdir(parents=True, exist_ok=True)
 
 # -----------------------------
 # Flask app init
 # -----------------------------
 app = Flask(__name__, static_folder="static", template_folder="templates")
-app.secret_key = "replace_this_with_a_random_secret"  # only needed for flash()
+# Prefer a real secret from the environment in production; fall back to a
+# fixed dev value so `python app.py` still works out of the box locally.
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-only-secret-do-not-use-in-production")
+app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
 
 # -----------------------------
 # Load ML assets at startup
@@ -110,11 +124,16 @@ def extract_features_from_path(filepath):
     emb_pad = pad_sequence(emb, max_len=MAX_SEQ) # (MAX_SEQ, 1024)
     return np.expand_dims(emb_pad, axis=0)       # (1, MAX_SEQ, 1024)
 
+@lru_cache(maxsize=1)
 def list_sample_audio():
     """Group demo audio files bundled in fan_split_dataset/test by machine id + class.
 
     Returns a list of {id, label, files: [{name, relpath}], total} dicts,
     capped to SAMPLES_PER_GROUP files per group so the library stays browsable.
+
+    The bundled sample set never changes at runtime, so this walk (several
+    directories deep, on every /predict page load) is cached after the first
+    call instead of hitting the filesystem again on every request.
     """
     groups = []
     if not SAMPLE_DIR.exists():
@@ -240,7 +259,7 @@ def sample_audio(relpath):
     filepath = resolve_sample_path(relpath)
     if filepath is None:
         abort(404)
-    return send_from_directory(str(SAMPLE_DIR), relpath)
+    return send_from_directory(str(SAMPLE_DIR), relpath, max_age=STATIC_FILE_MAX_AGE)
 
 
 # -----------------------------
@@ -259,7 +278,7 @@ def charts():
 
 @app.route("/static/charts/<path:filename>")
 def send_chart(filename):
-    return send_from_directory(str(STATIC_CHARTS), filename)
+    return send_from_directory(str(STATIC_CHARTS), filename, max_age=STATIC_FILE_MAX_AGE)
 
 
 # -----------------------------
@@ -270,9 +289,20 @@ def health():
     return {"status": "ok", "model_loaded": model is not None, "threshold": best_threshold}, 200
 
 
+@app.errorhandler(RequestEntityTooLarge)
+def handle_large_upload(_error):
+    flash(f"That file is too large — please upload a clip under {MAX_UPLOAD_MB}MB.", "danger")
+    return redirect(url_for("predict"))
+
+
 # -----------------------------
 # Run
 # -----------------------------
 if __name__ == "__main__":
+    # Debug mode disables template caching and exposes the interactive
+    # Werkzeug debugger — fine for local dev, never for a real deployment.
+    # Production actually runs via `gunicorn app:app` (see Procfile), which
+    # never executes this block at all.
+    debug_mode = os.environ.get("FLASK_DEBUG", "0") == "1"
     print("Starting Flask app...")
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=5000, debug=debug_mode)

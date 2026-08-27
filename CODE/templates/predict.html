@@ -43,6 +43,12 @@
         {% endfor %}
       </div>
 
+      <p class="fs-group-total">
+        Showing {{ sample_groups | map(attribute='files') | map('length') | sum }}
+        of {{ sample_groups | sum(attribute='total') }} bundled recordings across
+        {{ sample_groups | map(attribute='machine_id') | unique | list | length }} machines.
+      </p>
+
       <div id="fs-sample-grid" class="fs-sample-grid">
         {% for group in sample_groups %}
           {% for file in group.files %}
